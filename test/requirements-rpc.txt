@@ -1,0 +1,2 @@
+-r ../tools/requirements-rpc.txt
+amqtt==0.11.3
