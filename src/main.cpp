@@ -306,7 +306,7 @@ void setup() {
     Serial.begin(115200);
     hardware.begin();
 
-    qSensors = xQueueCreate(2, sizeof(SensorSample));
+    qSensors = xQueueCreate(1, sizeof(SensorSample));
     qTelemetry = xQueueCreate(16, sizeof(TelemetryRecord));
     qRpc = xQueueCreate(8, sizeof(RpcRequest));
     qRpcResponses = xQueueCreate(8, sizeof(RpcResponse));

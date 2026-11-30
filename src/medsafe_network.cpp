@@ -102,7 +102,8 @@ bool ThingsBoardNetwork::publishTelemetry(const TelemetryRecord& record) {
     doc["light_outside"] = doc["lightOutsidePct"];
     doc["lid_state"] = doc["lidState"];
     doc["lidConfirmed"] =
-        record.status.openConfirmed || record.status.closedConfirmed;
+        (record.status.state == LidState::OPEN && record.status.openConfirmed) ||
+        (record.status.state == LidState::CLOSED && record.status.closedConfirmed);
     doc["temperatureAlarm"] = record.status.temperatureAlarm;
     doc["lightAlarm"] = record.status.lightAlarm;
     doc["networkConnected"] = mqttClient_.connected();
