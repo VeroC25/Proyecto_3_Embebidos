@@ -68,6 +68,8 @@ void ThingsBoardNetwork::begin(const char* ssid, const char* password,
     token_ = token;
     rpcQueueGlobal = rpcQueue;
 
+    // Reserve space for the telemetry JSON, topic and MQTT header.
+    mqttClient_.setBufferSize(512);
     mqttClient_.setServer(mqttHost, mqttPort_);
     mqttClient_.setCallback(mqttCallback);
     WiFi.mode(WIFI_STA);
@@ -93,6 +95,12 @@ bool ThingsBoardNetwork::publishTelemetry(const TelemetryRecord& record) {
     doc["lightOutsidePct"] =
         round(record.sample.lightOutsidePct * 10.0F) / 10.0F;
     doc["lidState"] = lidStateName(record.status.state);
+
+    // The original ThingsBoard widgets still read these telemetry keys.
+    doc["temperature"] = doc["temperatureC"];
+    doc["light_inside"] = doc["lightInsidePct"];
+    doc["light_outside"] = doc["lightOutsidePct"];
+    doc["lid_state"] = doc["lidState"];
     doc["lidConfirmed"] =
         record.status.openConfirmed || record.status.closedConfirmed;
     doc["temperatureAlarm"] = record.status.temperatureAlarm;
@@ -103,8 +111,8 @@ bool ThingsBoardNetwork::publishTelemetry(const TelemetryRecord& record) {
     doc["telemetryLostCount"] = telemetryBuffer_.lostCount();
 
     char payload[384];
-    size_t length = serializeJson(doc, payload, sizeof(payload));
-    return length > 0 &&
+    const size_t length = serializeJson(doc, payload, sizeof(payload));
+    return length > 0 && length < sizeof(payload) &&
            mqttClient_.publish("v1/devices/me/telemetry", payload);
 }
 

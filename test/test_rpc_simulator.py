@@ -2,9 +2,11 @@ import asyncio
 import json
 from pathlib import Path
 import selectors
+import signal
 import socket
 import subprocess
 import sys
+from time import monotonic
 import unittest
 
 from amqtt.broker import Broker
@@ -12,22 +14,23 @@ import paho.mqtt.client as mqtt
 
 SIMULATOR = Path(__file__).resolve().parents[1] / "tools/medsafe_rpc_simulator.py"
 TOPIC = "v1/devices/me/rpc"
+TELEMETRY = "v1/devices/me/telemetry"
 
 
 class RpcIntegrationTest(unittest.TestCase):
     @classmethod
-    def start(cls, command):
+    def start(cls, command, stop_signal=signal.SIGTERM):
         process = subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
         )
         cls.addClassCleanup(process.stdout.close)
-        cls.addClassCleanup(cls.stop, process)
+        cls.addClassCleanup(cls.stop, process, stop_signal)
         return process
 
     @staticmethod
-    def stop(process):
+    def stop(process, stop_signal):
         if process.poll() is None:
-            process.terminate()
+            process.send_signal(stop_signal)
             try:
                 process.wait(timeout=3)
             except subprocess.TimeoutExpired:
@@ -54,49 +57,95 @@ class RpcIntegrationTest(unittest.TestCase):
             cls.port = str(sock.getsockname()[1])
         broker = cls.start([sys.executable, __file__, "--broker", cls.port])
         cls.wait_for(broker, b"Broker listo")
-        simulator = cls.start([sys.executable, str(SIMULATOR), "--local", "--port", cls.port])
-        cls.wait_for(simulator, b"Listo para recibir RPC")
+        simulator = cls.start(
+            [sys.executable, str(SIMULATOR), "--local", "--port",
+             cls.port, "--emulate-hardware", "--trace-telemetry",
+             "--temperature", "35", "--light-inside", "80"],
+            stop_signal=signal.SIGINT,
+        )
+        cls.wait_for(simulator, b"Telemetr\xc3\xada MQTT confirmada:")
 
-    def assert_rpc(self, request_id, payload, status, reason=None):
+    def assert_rpc(self, request_id, payload, status, reason=None,
+                   lid_state=None, confirmed_state=None, automatic_close=False):
         topic = f"{TOPIC}/response/{request_id}"
         responses = []
+        states = []
+        confirmed = False
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 
         def on_connect(client, _data, _flags, result, _properties):
             self.assertFalse(result.is_failure)
-            client.subscribe(topic, qos=1)
+            subscriptions = [(topic, 1)]
+            if confirmed_state:
+                subscriptions.append((TELEMETRY, 1))
+            client.subscribe(subscriptions)
 
         def on_subscribe(client, _data, _mid, results, _properties):
-            self.assertEqual(len(results), 1)
-            self.assertFalse(results[0].is_failure)
+            self.assertTrue(results)
+            self.assertTrue(all(not result.is_failure for result in results))
             client.publish(f"{TOPIC}/request/{request_id}", payload, qos=1)
 
         def on_message(_client, _data, message):
-            self.assertEqual(message.topic, topic)
+            nonlocal confirmed
+            data = json.loads(message.payload)
             self.assertFalse(message.retain)
-            responses.append(json.loads(message.payload))
+            self.assertIs(data["simulated"], True)
+            if message.topic == TELEMETRY:
+                self.assertEqual(data["temperature"], data["temperatureC"])
+                self.assertEqual(data["light_inside"], data["lightInsidePct"])
+                self.assertEqual(data["light_outside"], data["lightOutsidePct"])
+                self.assertEqual(data["lid_state"], data["lidState"])
+                if not states or data["lidState"] != states[-1]:
+                    states.append(data["lidState"])
+                if automatic_close:
+                    self.assertEqual(data["temperatureC"], 35)
+                    self.assertIs(data["temperatureAlarm"], True)
+                    if data["lidState"] == "WARNING":
+                        self.assertIs(data["warningActive"], True)
+                if data["lidState"] == confirmed_state and lid_state in states:
+                    self.assertIs(data["lidConfirmed"], True)
+                    switch = "openSwitch" if confirmed_state == "OPEN" else "closedSwitch"
+                    self.assertIs(data[switch], True)
+                    confirmed = True
+            else:
+                self.assertEqual(message.topic, topic)
+                responses.append(data)
 
         client.on_connect = on_connect
         client.on_subscribe = on_subscribe
         client.on_message = on_message
         client.connect("127.0.0.1", int(self.port))
         try:
-            for _ in range(50):
+            deadline = monotonic() + (12 if automatic_close else 5)
+            while monotonic() < deadline:
                 self.assertEqual(client.loop(timeout=0.1), mqtt.MQTT_ERR_SUCCESS)
-                if responses:
+                if responses and (not confirmed_state or confirmed):
                     break
         finally:
             client.disconnect()
         expected = {"status": status, "simulated": True}
         if reason:
             expected["reason"] = reason
+        if lid_state:
+            expected["lidState"] = lid_state
         self.assertEqual(responses, [expected])
+        if confirmed_state:
+            self.assertTrue(confirmed, states)
+        if automatic_close:
+            self.assertEqual(states[states.index("OPENING"):],
+                             ["OPENING", "OPEN", "WARNING", "CLOSING", "CLOSED"])
 
-    def test_open_lid(self):
-        self.assert_rpc("001", '{"method":"openLid","params":null}', "accepted")
+    def test_automatic_close_and_temperature_alarm(self):
+        self.assert_rpc("90", '{"method":"openLid"}', "accepted",
+                        lid_state="OPENING", confirmed_state="CLOSED", automatic_close=True)
 
-    def test_close_lid(self):
-        self.assert_rpc("2", '{"method":"closeLid","params":{}}', "accepted")
+    def test_lid_round_trip(self):
+        self.assert_rpc("0", '{"method":"closeLid"}', "rejected", "invalid_state",
+                        lid_state="CLOSED")
+        self.assert_rpc("001", '{"method":"openLid","params":null}', "accepted",
+                        lid_state="OPENING", confirmed_state="OPEN")
+        self.assert_rpc("2", '{"method":"closeLid","params":{}}', "accepted",
+                        lid_state="CLOSING", confirmed_state="CLOSED")
 
     def test_unknown_method(self):
         self.assert_rpc("3", '{"method":"toggleLid"}', "rejected", "unknown_method")

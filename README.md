@@ -1,6 +1,8 @@
 # Proyecto_3_Embebidos
 MedSafe: Sistema IoT de monitoreo ambiental y cierre automático de una caja para almacenamiento de medicamentos
 
+Consulta la [guía de ejecución y demostración](GUIA_DE_EJECUCION.md) para instalar, abrir el emulador y configurar la alarma en ThingsBoard.
+
 ## Estado
 
 Este repositorio no tenía firmware inicial. Se creó una base PlatformIO para
@@ -93,6 +95,79 @@ El firmware conserva MQTT en el puerto 1883. Con el hardware conectado,
 valida Wi-Fi, telemetría y ambos RPC desde el dashboard, incluida la
 confirmación de posiciones mediante los finales de carrera.
 
+### Emular el hardware en Ubuntu
+
+Con `g++` instalado, inicia el simulador en modo hardware virtual. Este modo
+compila y ejecuta la misma máquina de estados C++ que usa la ESP32.
+
+```bash
+.venv-rpc/bin/python tools/medsafe_rpc_simulator.py --emulate-hardware
+```
+
+Introduce el token en el prompt oculto. Usa un dispositivo de prueba si
+necesitas mantener las series históricas del dispositivo real libres de datos
+simulados. El modo publica las claves existentes de temperatura, iluminación
+y estado de la tapa con `simulated: true`, junto con los finales de carrera y
+las alarmas virtuales. El simulador publica el estado inicial y los cambios.
+Agrupa los cambios de los deslizadores en envíos con al menos un segundo de
+separación, con envío inmediato cuando cambia el estado de la tapa.
+
+La tapa virtual arranca en `CLOSED`. Pulsa `openLid` y espera a que el dashboard
+muestre `OPEN` antes de pulsar `closeLid`. Los RPC aceptados devuelven
+`OPENING` o `CLOSING`. La posición final se confirma por telemetría cuando
+el servo virtual alcanza el final de carrera, tras aproximadamente 800 ms.
+Si la posición actual impide la operación, el RPC devuelve `invalid_state`.
+
+Puedes combinar el modo con estas opciones:
+
+| Opciones | Comportamiento esperado |
+| --- | --- |
+| `--light-inside 80` | Al abrir, la luz sostenida activa `WARNING` tras 5 s y el cierre automático 2 s después. |
+| `--temperature 35` | Activa la alarma de temperatura con el umbral inicial de 30 °C. |
+| `--scenario stalled` | Al pedir apertura, el servo virtual queda atascado y la máquina entra en `FAULT` a los 3 s. |
+| `--scenario switch-conflict` | Ambos finales de carrera se activan al inicio y la máquina entra en `FAULT`. |
+| `--local --port 1883` | Usa un broker MQTT en loopback sin credenciales. |
+
+### Ver el emulador en una ventana
+
+En el escritorio de Ubuntu, la vista requiere `g++`, `python3-gi`,
+`gir1.2-gtk-4.0` y `python3-cairo`. Para abrir la ventana con botones
+locales y sin conexión a ThingsBoard:
+
+```bash
+python3 tools/medsafe_hardware_view.py
+```
+
+Puedes pasar las mismas opciones de temperatura, iluminación y fallos.
+La ventana muestra el recorrido animado de la tapa, las lecturas de los
+sensores, los finales de carrera y las alarmas.
+
+Para ver en vivo los comandos que envía ThingsBoard, detén el simulador
+anterior y ejecuta:
+
+```bash
+PYTHONPATH=/usr/lib/python3/dist-packages .venv-rpc/bin/python tools/medsafe_rpc_simulator.py --gui
+```
+
+Introduce el token en el prompt oculto y espera el mensaje de suscripción.
+Mueve los deslizadores de **temperatura**, **luz interior** y **luz exterior**.
+Los widgets de ThingsBoard que leen `temperatureC`, `lightInsidePct` y
+`lightOutsidePct` muestran los valores nuevos al recibir telemetría. Por
+ejemplo, sube la temperatura a 35 °C para activar la alarma. Con la tapa
+abierta, mantén la luz interior en 80 % para ver el aviso y el cierre
+automático con los umbrales iniciales. Cerrar la ventana detiene la sesión MQTT.
+
+La telemetría del dispositivo en ThingsBoard mostró valores históricos en
+`light_inside`, `light_outside` y `lid_state`, junto a las claves actuales.
+Para mantener la compatibilidad con los widgets existentes, el emulador y el
+firmware publican ambas convenciones, incluido `temperature` como alias de
+`temperatureC`. Los widgets nuevos pueden usar las claves actuales.
+
+Si necesitas verificar la publicación, añade `--trace-telemetry` para mostrar
+los mensajes confirmados por el broker MQTT. En ThingsBoard abre
+**Entities → Devices → MedSafe_ESP32 → Latest telemetry** para comprobar los
+valores y la hora de actualización de cada clave.
+
 ## Respaldo y reconexión
 
 Las telemetrias perdidas por desconexión se conservan en un búfer circular RAM
@@ -111,18 +186,23 @@ ejecuta:
 
 ```bash
 python -m pip install -r test/requirements-rpc.txt
-python -m unittest discover -s test -p 'test_rpc_simulator.py' -v
+python -m unittest discover -s test -p 'test_*.py' -v
 ```
 
-La suite inicia un broker temporal en loopback y ejecuta el simulador como
-proceso independiente. Usa solicitudes y respuestas MQTT reales, sin
-credenciales ni acceso a ThingsBoard.
+La suite inicia un broker temporal en loopback y ejecuta el simulador en modo
+hardware virtual como proceso independiente. Los escenarios del hardware
+también se prueban con un reloj controlado. Las pruebas locales requieren
+`g++` y se ejecutan sin credenciales ni acceso a ThingsBoard.
 
 | Comprobación | Resultado |
 | --- | --- |
-| MQTT local | 5 de 5 casos aprobados. Apertura, cierre, método desconocido, JSON inválido y validación de ambos umbrales. Se comprobó el ID del tópico y el indicador `simulated`. |
+| MQTT local con hardware virtual | 5 de 5 casos aprobados. Incluye apertura y cierre por RPC, cierre automático por luz y señal de temperatura por telemetría, método desconocido, JSON inválido y umbrales. |
+| Hardware virtual | 4 de 4 casos aprobados. Cierre automático por luz, alarma de temperatura, servo atascado y finales de carrera contradictorios. |
 | Máquina de estados nativa | 6 de 6 casos aprobados, incluido cierre RPC desde `OPEN` y confirmación por fin de carrera. |
 | Compilación ESP32 | `esp32dev` compiló correctamente. |
 | Conexión TLS a ThingsBoard Cloud | Verificada en el puerto 8883 con TLS 1.3, sin autenticación MQTT. |
-| RPC con ThingsBoard Cloud | El simulador recibió las solicitudes 5 y 6 y registró ambas respuestas con `status: accepted` y `simulated: true`. Queda por confirmar que ambos botones finalizaron sin timeout en el dashboard. |
+| RPC con ThingsBoard Cloud | El simulador recibió las solicitudes 5 y 6 y registró ambas respuestas con `status: accepted` y `simulated: true`. |
+| RPC con hardware virtual en ThingsBoard Cloud | El usuario confirmó el funcionamiento de `openLid` y `closeLid` en el dashboard con el emulador. |
+| Telemetría del hardware virtual en el dashboard | El usuario confirmó que los widgets reflejan los cambios del emulador. |
+| Regla de alarma de ThingsBoard | JSON importable incluido. La señal `temperatureAlarm` y el cierre automático se verificaron por MQTT local. Queda por importar y comprobar la alarma en ThingsBoard Cloud y registrar la demostración. |
 | Integración física | Pendiente. Incluye P-01 a P-09 y la prueba de desconexión de 30 s. |
