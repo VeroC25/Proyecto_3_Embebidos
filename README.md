@@ -196,7 +196,7 @@ también se prueban con un reloj controlado. Las pruebas locales requieren
 
 | Comprobación | Resultado |
 | --- | --- |
-| MQTT local con hardware virtual | 5 de 5 casos aprobados. Incluye apertura y cierre por RPC, cierre automático por luz y señal de temperatura por telemetría, método desconocido, JSON inválido y umbrales. |
+| MQTT local con hardware virtual | 6 de 6 casos aprobados. Incluye apertura y cierre por RPC, cierre automático por luz, activación y limpieza de la señal de temperatura por telemetría, método desconocido, JSON inválido y umbrales. |
 | Hardware virtual | 4 de 4 casos aprobados. Cierre automático por luz, alarma de temperatura, servo atascado y finales de carrera contradictorios. |
 | Máquina de estados nativa | 6 de 6 casos aprobados, incluido cierre RPC desde `OPEN` y confirmación por fin de carrera. |
 | Compilación ESP32 | `esp32dev` compiló correctamente. |
@@ -204,5 +204,5 @@ también se prueban con un reloj controlado. Las pruebas locales requieren
 | RPC con ThingsBoard Cloud | El simulador recibió las solicitudes 5 y 6 y registró ambas respuestas con `status: accepted` y `simulated: true`. |
 | RPC con hardware virtual en ThingsBoard Cloud | El usuario confirmó el funcionamiento de `openLid` y `closeLid` en el dashboard con el emulador. |
 | Telemetría del hardware virtual en el dashboard | El usuario confirmó que los widgets reflejan los cambios del emulador. |
-| Regla de alarma de ThingsBoard | JSON importable incluido. La señal `temperatureAlarm` y el cierre automático se verificaron por MQTT local. Queda por importar y comprobar la alarma en ThingsBoard Cloud y registrar la demostración. |
+| Regla de alarma de ThingsBoard | JSON importable incluido. El usuario confirmó el cierre automático. La activación y limpieza de la señal `temperatureAlarm` se verificaron por MQTT local. En ThingsBoard Cloud se observó la alarma de severidad `Warning` para `MedSafe_ESP32` a 35.5 °C. El usuario confirmó que la alarma pasó a `Cleared` al bajar la temperatura. |
 | Integración física | Pendiente. Incluye P-01 a P-09 y la prueba de desconexión de 30 s. |

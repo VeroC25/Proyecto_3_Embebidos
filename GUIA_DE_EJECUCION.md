@@ -60,7 +60,9 @@ La regla propuesta lee `temperatureAlarm`, por lo que sigue el umbral que se aju
 2. Vuelve a **24 °C**. Comprueba `temperatureAlarm: false` y que la alarma pase a **Cleared**. Si la pestaña filtra solo alarmas activas, incluye las resueltas para verla.
 3. Guarda una captura o grabación del ciclo de cierre por luz y de la alarma de ThingsBoard. Para mostrar el aviso de **2 s**, usa una grabación o la traza MQTT. Anota que la evidencia corresponde al emulador.
 
-La telemetría y los botones del dashboard ya fueron comprobados por el usuario. La suite local verifica el cierre automático y la señal de temperatura por MQTT. La importación y la demostración de la alarma en ThingsBoard Cloud requieren acceso al tenant y quedan pendientes de confirmación.
+Si aparece `temperatureAlarm: true` en **Latest telemetry** pero falta la alarma, abre **Monitor → Alarms → Alarm rules** y verifica que **MedSafe - Temperatura alta** esté asignada a **MedSafe_ESP32**. Revisa **Events** en la regla para ver errores. Si no puedes importar el archivo, crea la regla en la interfaz con un argumento **Latest telemetry** para `temperatureAlarm`, una condición simple **Boolean = true** con severidad **Warning** y una condición de limpieza **Boolean = false**. Después de guardar, baja a 24 °C y vuelve a subir a 35 °C para que la regla reciba una actualización. [Configuración de reglas](https://thingsboard.io/docs/paas/user-guide/alarm-rules/)
+
+La telemetría, los botones del dashboard y el cierre automático ya fueron comprobados por el usuario. La suite local verifica el cierre automático y la señal de temperatura por MQTT. Se confirmó la activación en ThingsBoard Cloud para `MedSafe_ESP32` a 35.5 °C con severidad `Warning`. El usuario confirmó que, al bajar la temperatura, ThingsBoard cambió la alarma a `Cleared`.
 
 ## 5. Repetir pruebas y compilar la ESP32
 

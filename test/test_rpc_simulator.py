@@ -66,17 +66,19 @@ class RpcIntegrationTest(unittest.TestCase):
         cls.wait_for(simulator, b"Telemetr\xc3\xada MQTT confirmada:")
 
     def assert_rpc(self, request_id, payload, status, reason=None,
-                   lid_state=None, confirmed_state=None, automatic_close=False):
+                   lid_state=None, confirmed_state=None, automatic_close=False,
+                   temperature_alarm=None):
         topic = f"{TOPIC}/response/{request_id}"
         responses = []
         states = []
         confirmed = False
+        alarm_reported = False
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 
         def on_connect(client, _data, _flags, result, _properties):
             self.assertFalse(result.is_failure)
             subscriptions = [(topic, 1)]
-            if confirmed_state:
+            if confirmed_state or temperature_alarm is not None:
                 subscriptions.append((TELEMETRY, 1))
             client.subscribe(subscriptions)
 
@@ -86,7 +88,7 @@ class RpcIntegrationTest(unittest.TestCase):
             client.publish(f"{TOPIC}/request/{request_id}", payload, qos=1)
 
         def on_message(_client, _data, message):
-            nonlocal confirmed
+            nonlocal alarm_reported, confirmed
             data = json.loads(message.payload)
             self.assertFalse(message.retain)
             self.assertIs(data["simulated"], True)
@@ -97,6 +99,10 @@ class RpcIntegrationTest(unittest.TestCase):
                 self.assertEqual(data["lid_state"], data["lidState"])
                 if not states or data["lidState"] != states[-1]:
                     states.append(data["lidState"])
+                if temperature_alarm is not None:
+                    self.assertEqual(data["temperatureC"], 35)
+                    if data["temperatureAlarm"] is temperature_alarm:
+                        alarm_reported = True
                 if automatic_close:
                     self.assertEqual(data["temperatureC"], 35)
                     self.assertIs(data["temperatureAlarm"], True)
@@ -119,7 +125,8 @@ class RpcIntegrationTest(unittest.TestCase):
             deadline = monotonic() + (12 if automatic_close else 5)
             while monotonic() < deadline:
                 self.assertEqual(client.loop(timeout=0.1), mqtt.MQTT_ERR_SUCCESS)
-                if responses and (not confirmed_state or confirmed):
+                if (responses and (not confirmed_state or confirmed)
+                        and (temperature_alarm is None or alarm_reported)):
                     break
         finally:
             client.disconnect()
@@ -131,6 +138,8 @@ class RpcIntegrationTest(unittest.TestCase):
         self.assertEqual(responses, [expected])
         if confirmed_state:
             self.assertTrue(confirmed, states)
+        if temperature_alarm is not None:
+            self.assertTrue(alarm_reported, f"Falta temperatureAlarm={temperature_alarm}")
         if automatic_close:
             self.assertEqual(states[states.index("OPENING"):],
                              ["OPENING", "OPEN", "WARNING", "CLOSING", "CLOSED"])
@@ -152,6 +161,12 @@ class RpcIntegrationTest(unittest.TestCase):
 
     def test_malformed_json(self):
         self.assert_rpc("4", '{"method":', "rejected", "invalid_request")
+
+    def test_temperature_alarm_changes_over_mqtt(self):
+        self.assert_rpc("51", '{"method":"setTemperatureThreshold","params":40}', "accepted",
+                        temperature_alarm=False)
+        self.assert_rpc("52", '{"method":"setTemperatureThreshold","params":30}', "accepted",
+                        temperature_alarm=True)
 
     def test_thresholds(self):
         self.assert_rpc("5", '{"method":"setLightThreshold","params":70}', "accepted")
