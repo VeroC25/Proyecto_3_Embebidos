@@ -5,6 +5,8 @@ Consulta la [guía de ejecución y demostración](GUIA_DE_EJECUCION.md) para ins
 
 ## Estado
 
+La ESP32 física envió telemetría y el tablero registró la orden de cierre por luz. El servo permaneció inmóvil durante el ensayo de banco. El [informe del prototipo y sus pruebas](docs/informe-medsafe.md) reúne el montaje, los resultados medidos, las pruebas del emulador y las verificaciones pendientes.
+
 Este repositorio no tenía firmware inicial. Se creó una base PlatformIO para
 ESP32 con cinco tareas FreeRTOS, máquina de estados, MQTT/ThingsBoard, RPC,
 búfer circular y interfaces de hardware independientes.
@@ -205,4 +207,4 @@ también se prueban con un reloj controlado. Las pruebas locales requieren
 | RPC con hardware virtual en ThingsBoard Cloud | El usuario confirmó el funcionamiento de `openLid` y `closeLid` en el dashboard con el emulador. |
 | Telemetría del hardware virtual en el dashboard | El usuario confirmó que los widgets reflejan los cambios del emulador. |
 | Regla de alarma de ThingsBoard | JSON importable incluido. El usuario confirmó el cierre automático. La activación y limpieza de la señal `temperatureAlarm` se verificaron por MQTT local. En ThingsBoard Cloud se observó la alarma de severidad `Warning` para `MedSafe_ESP32` a 35.5 °C. El usuario confirmó que la alarma pasó a `Cleared` al bajar la temperatura. |
-| Integración física | Pendiente. Incluye P-01 a P-09 y la prueba de desconexión de 30 s. |
+| Integración física | Parcial. Se observaron telemetría, respuesta de la LDR y del LM35, entradas de posición manuales y cierre ordenado por luz. Quedan pendientes la validación térmica, el movimiento mecánico, la reconexión tras 30 s y la medición de tiempos. [Resultados de banco](docs/informe-medsafe.md) |
