@@ -2,10 +2,10 @@
 
 ## 1. Abrir el proyecto
 
-En un equipo nuevo, clona la rama del proyecto. Si ya tienes el repositorio, abre la rama `feature/medsafe-iot-freertos` y actualízala.
+En un equipo nuevo, clona la rama del proyecto. Si ya tienes el repositorio, abre la rama `marycruz/correcciones-firmware` y actualízala.
 
 ```bash
-git clone --branch feature/medsafe-iot-freertos https://github.com/VeroC25/Proyecto_3_Embebidos.git
+git clone --branch marycruz/correcciones-firmware https://github.com/VeroC25/Proyecto_3_Embebidos.git
 cd Proyecto_3_Embebidos
 code .
 ```
@@ -82,4 +82,4 @@ pio run -e esp32dev -t upload
 pio device monitor -b 115200
 ```
 
-Quedan pendientes las pruebas con los periféricos reales y la desconexión de 30 segundos con la ESP32.
+El [informe de ensayos](docs/informe-medsafe.md) recoge los resultados con la ESP32, la LDR interior, el LM35, los pulsadores y el servo. En el banco se observó la orden de cierre, con el brazo del servo inmóvil. Quedan por verificar el ciclo mecánico, la exactitud del canal térmico, los tiempos y la reconexión tras una desconexión de 30 segundos.
