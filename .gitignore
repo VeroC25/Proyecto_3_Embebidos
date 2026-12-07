@@ -1,5 +1,11 @@
 .pio/
 .vscode/
 include/secrets.h
+include/secrets.h*
+!include/secrets.h.example
 __pycache__/
+.venv/
 .venv-rpc/
+*.pyc
+.env
+.env.*
