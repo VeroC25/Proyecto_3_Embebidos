@@ -6,6 +6,7 @@ MedSafe es un prototipo académico de caja para medicamentos basado en **ESP32-W
 
 ## Documentación de la entrega
 
+- **[Artículo científico IEEE](Articulo%20cientifico%20IEEE.pdf):** documento académico del proyecto MedSafe en formato PDF.
 - **[Documentación técnica final](docs/DOCUMENTACION_FINAL.md):** objetivos, requisitos, arquitectura, FreeRTOS, colas, pinout, comunicaciones, decisiones de diseño, pruebas, limitaciones y mejoras pendientes.
 - **[Informe de ensayos del prototipo](docs/informe-medsafe.md):** resultados de banco del 29 y 30 de noviembre, sensores físicos, MQTT, pulsadores y diagnóstico del servo.
 - **[Guía de ejecución y demostración](GUIA_DE_EJECUCION.md):** instalación, simulador, ThingsBoard y pruebas de la ESP32.
