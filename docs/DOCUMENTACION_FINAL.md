@@ -2,7 +2,7 @@
 
 **Institución:** Instituto Tecnológico de Costa Rica (TEC)  
 **Curso:** Taller de Sistemas Embebidos — III Proyecto IoT4ODS, II semestre de 2026  
-**Equipo:** Verónica Cambronero Solano y Marycruz Fallas Barquero  
+**Equipo:** Verónica y Marycruz  
 **Plataforma:** ESP32-WROOM-32, Arduino/PlatformIO, FreeRTOS, MQTT y ThingsBoard Cloud  
 **Corte de la documentación:** 7 de diciembre de 2026
 
