@@ -2,10 +2,10 @@
 
 ## 1. Abrir el proyecto
 
-En un equipo nuevo, clona la rama del proyecto. Si ya tienes el repositorio, abre la rama `marycruz/correcciones-firmware` y actualízala.
+En un equipo nuevo, clona la rama principal integrada (`main`). Si ya tienes el repositorio, conserva cualquier modificación local antes de cambiar de rama o actualizar.
 
 ```bash
-git clone --branch marycruz/correcciones-firmware https://github.com/VeroC25/Proyecto_3_Embebidos.git
+git clone https://github.com/VeroC25/Proyecto_3_Embebidos.git
 cd Proyecto_3_Embebidos
 code .
 ```
